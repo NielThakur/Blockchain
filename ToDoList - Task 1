@@ -1,0 +1,147 @@
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.20;
+
+contract TodoList {
+
+    enum Priority { Low, Medium, High }
+
+    struct Task {
+        uint256 id;
+        string description;
+        bool completed;
+        Priority priority;
+        string category;
+        uint256 dueDate; 
+    }
+
+    // Each user has their own list of tasks
+    mapping(address => Task[]) private userTasks;
+    mapping(address => uint256) private taskCounter;
+
+    
+    // To check before every function if task isn't out of bounds (can lead to runtime error)
+    modifier validTask(address user, uint256 taskId) {
+        require(taskId < userTasks[user].length, "Task does not exist");
+        _;
+    }
+
+    
+
+    // 1. Adding a new task
+    function addTask(
+        string memory _description,
+        Priority _priority,
+        string memory _category,
+        uint256 _dueDate
+    ) public {
+        userTasks[msg.sender].push(
+            Task({
+                id: taskCounter[msg.sender],
+                description: _description,
+                completed: false,
+                priority: _priority,
+                category: _category,
+                dueDate: _dueDate
+            })
+        );
+
+        taskCounter[msg.sender]++;
+    }
+
+    // 2.Task marked as completed / pending
+    function toggle(uint256 _taskId)
+        public
+        validTask(msg.sender, _taskId)
+    {
+        userTasks[msg.sender][_taskId].completed =
+            !userTasks[msg.sender][_taskId].completed;
+    }
+
+    // 3. Edit task description
+    function editTask(
+        uint256 _taskId,
+        string memory _newDescription
+    )
+        public
+        validTask(msg.sender, _taskId)
+    {
+        userTasks[msg.sender][_taskId].description = _newDescription;
+    }
+
+    // 4. Remove task
+    function removeTask(uint256 _taskId)
+        public
+        validTask(msg.sender, _taskId)
+    {
+        uint256 lastIndex = userTasks[msg.sender].length - 1;
+
+        if (_taskId != lastIndex) {
+            userTasks[msg.sender][_taskId] = userTasks[msg.sender][lastIndex];
+        }
+
+        userTasks[msg.sender].pop();
+    }
+
+    //5. Show tasks
+    function getTasks() public view returns (Task[] memory) {
+        return userTasks[msg.sender];
+    }
+
+    // 6. Filter tasks by status
+    function getTasksByStatus(bool _completed)
+        public
+        view
+        returns (Task[] memory)
+    {
+        uint256 count;
+
+        for (uint256 i = 0; i < userTasks[msg.sender].length; i++) {
+            if (userTasks[msg.sender][i].completed == _completed) {
+                count++;
+            }
+        }
+
+        Task[] memory filtered = new Task[](count);
+        uint256 index;
+
+        for (uint256 i = 0; i < userTasks[msg.sender].length; i++) {
+            if (userTasks[msg.sender][i].completed == _completed) {
+                filtered[index++] = userTasks[msg.sender][i];
+            }
+        }
+
+        return filtered;
+    }
+
+    // 7. Filter tasks by category
+    function getTasksByCategory(string memory _category)
+        public
+        view
+        returns (Task[] memory)
+    {
+        uint256 count;
+
+        for (uint256 i = 0; i < userTasks[msg.sender].length; i++) {
+            if (
+                keccak256(bytes(userTasks[msg.sender][i].category)) ==
+                keccak256(bytes(_category))
+            ) {
+                count++;
+            }
+        }
+
+        Task[] memory filtered = new Task[](count);
+        uint256 index;
+
+        for (uint256 i = 0; i < userTasks[msg.sender].length; i++) {
+            if (
+                keccak256(bytes(userTasks[msg.sender][i].category)) ==
+                keccak256(bytes(_category))
+            ) {
+                filtered[index++] = userTasks[msg.sender][i];
+            }
+        }
+
+        return filtered;
+    }
+}
